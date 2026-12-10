@@ -10,13 +10,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install dependencies
+      - name: Install build tools
         run: |
-          brew install cmake ninja nasm pkg-config || true
+          brew install xcodegen meson ninja pkgconf libslirp python
+
+      - name: Build iOS dependencies and emulator library
+        run: |
+          chmod +x scripts/build_ios_deps.sh scripts/build_windowsios_local.sh
+          ./scripts/build_ios_deps.sh
+          make -j8 all ios-lib
 
       - name: Build SideStore IPA
         run: |
-          chmod +x scripts/build_windowsios_local.sh
           ./scripts/build_windowsios_local.sh sidestore
 
       - name: Upload IPA
