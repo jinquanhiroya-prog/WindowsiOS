@@ -1,0 +1,26 @@
+name: Build SideStore IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          brew install cmake ninja nasm pkg-config || true
+
+      - name: Build SideStore IPA
+        run: |
+          chmod +x scripts/build_windowsios_local.sh
+          ./scripts/build_windowsios_local.sh sidestore
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: WindowsiOS-SideStore-IPA
+          path: build/*.ipa
