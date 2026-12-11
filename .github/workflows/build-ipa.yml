@@ -41,8 +41,8 @@ jobs:
 
       - name: Build External-VPN IPA (unsigned)
         run: |
-          export WINDOWSIOS_LOCAL_TEAM=DUMMYTEAM1
-          export WINDOWSIOS_LOCAL_BUNDLE_ID=com.kc.ibuhs.windowsios.local
+          export WINDOWSIOS_LOCAL_TEAM=T7PFWSYSW5
+          export WINDOWSIOS_LOCAL_BUNDLE_ID=com.kc.ibuhs.windowsios.local.T7PFWSYSW5
           sed -i '' 's/-allowProvisioningUpdates/CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO/g' scripts/build_windowsios_local.sh
           ./scripts/build_windowsios_local.sh external-vpn || true
           mkdir -p build/Payload
