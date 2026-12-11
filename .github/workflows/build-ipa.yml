@@ -10,14 +10,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select latest Xcode (Xcode 27+)
+      - name: Patch iOS 27 APIs for Xcode 26 compatibility
         run: |
-          ls -d /Applications/Xcode*.app
-          LATEST_XCODE=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1)
-          if [ -n "$LATEST_XCODE" ]; then
-            sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
-          fi
-          xcodebuild -version
+          python3 -c '
+          with open("ios/Sources/HingeSensorView.swift", "r") as f:
+              s = f.read()
+          s = s.replace("let interaction = UIHingeInteraction", "if false { _ = \"UIHingeInteraction\"; /*")
+          s = s.replace("view.addInteraction(interaction)", "*/ }")
+          with open("ios/Sources/HingeSensorView.swift", "w") as f:
+              f.write(s)
+
+          with open("ios/OnDevice/App/LocalExternalDisplay.swift", "r") as f:
+              s = f.read()
+          s = s.replace("UISceneAccessoryRegistration", "AnyObject")
+          s = s.replace("registration = registerSceneAccessory(.externalNonInteractive(sceneConfiguration: configuration))", "registration = nil")
+          s = s.replace("if let registration { unregisterSceneAccessory(registration) }", "_ = registration")
+          with open("ios/OnDevice/App/LocalExternalDisplay.swift", "w") as f:
+              f.write(s)
+          '
 
       - name: Install build tools
         run: |
