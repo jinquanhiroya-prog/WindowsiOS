@@ -47,7 +47,7 @@ jobs:
           ./scripts/build_windowsios_local.sh external-vpn || true
           mkdir -p build/Payload
           cp -R build/WindowsiOSLocal*/Build/Products/Release-iphoneos/*.app build/Payload/
-          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.kc.ibuhs.windowsios.local.T7PFWSYSW5.JITHelper" build/Payload/*.app/PlugIns/*.appex/Info.plist
+          find build/Payload -name "Info.plist" -path "*PlugIns/*.appex/*" -exec /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.kc.ibuhs.windowsios.local.T7PFWSYSW5.JITHelper" {} \;
           cd build && zip -r Windows-iOS-ExternalVPN.ipa Payload
 
       - name: Upload IPA
