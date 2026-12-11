@@ -1,4 +1,7 @@
 {
+  "log": {
+    "level": "info"
+  },
   "inbounds": [
     {
       "type": "tun",
@@ -12,8 +15,18 @@
   ],
   "outbounds": [
     {
+      "type": "selector",
+      "tag": "proxy",
+      "outbounds": [
+        "direct"
+      ]
+    },
+    {
       "type": "direct",
       "tag": "direct"
     }
-  ]
+  ],
+  "route": {
+    "final": "direct"
+  }
 }
