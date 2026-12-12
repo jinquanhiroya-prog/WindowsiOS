@@ -1,4 +1,4 @@
-name: Build External-VPN IPA
+name: Build SideStore IPA
 
 on:
   workflow_dispatch:
@@ -20,18 +20,18 @@ jobs:
           ./scripts/build_ios_deps.sh
           make -j8 all ios-lib
 
-      - name: Build External-VPN IPA (unsigned)
+      - name: Build SideStore IPA (unsigned)
         run: |
           export WINDOWSIOS_LOCAL_TEAM=T7PFWSYSW5
           export WINDOWSIOS_LOCAL_BUNDLE_ID=com.kc.ibuhs.windowsios.local
           sed -i '' 's/-allowProvisioningUpdates/CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO/g' scripts/build_windowsios_local.sh
-          ./scripts/build_windowsios_local.sh external-vpn || true
+          ./scripts/build_windowsios_local.sh sidestore || true
           mkdir -p build/Payload
           cp -R build/WindowsiOSLocal/Build/Products/Release-iphoneos/WindowsiOSLocal.app build/Payload/
-          cd build && zip -r Windows-iOS-ExternalVPN.ipa Payload
+          cd build && zip -r Windows-iOS-SideStore.ipa Payload
 
       - name: Upload IPA
         uses: actions/upload-artifact@v5
         with:
-          name: WindowsiOS-ExternalVPN-IPA
+          name: WindowsiOS-SideStore-IPA
           path: build/*.ipa
