@@ -5,30 +5,13 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: xcode-27
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Patch iOS 27 APIs and JITHelper Bundle ID
+      - name: Patch JITHelper Bundle ID for iloader
         run: |
-          python3 -c '
-          with open("ios/Sources/HingeSensorView.swift", "r") as f:
-              s = f.read()
-          s = s.replace("let interaction = UIHingeInteraction", "if false { _ = \"UIHingeInteraction\"; /*")
-          s = s.replace("view.addInteraction(interaction)", "*/ }")
-          with open("ios/Sources/HingeSensorView.swift", "w") as f:
-              f.write(s)
-
-          with open("ios/OnDevice/App/LocalExternalDisplay.swift", "r") as f:
-              s = f.read()
-          s = s.replace("UISceneAccessoryRegistration", "AnyObject")
-          s = s.replace("registration = registerSceneAccessory(.externalNonInteractive(sceneConfiguration: configuration))", "registration = nil")
-          s = s.replace("if let registration { unregisterSceneAccessory(registration) }", "_ = registration")
-          with open("ios/OnDevice/App/LocalExternalDisplay.swift", "w") as f:
-              f.write(s)
-          '
-          grep -rn "\.JITHelper" ios/ scripts/
           python3 -c '
           import glob
           for path in glob.glob("ios/**/*", recursive=True) + glob.glob("scripts/**/*", recursive=True):
