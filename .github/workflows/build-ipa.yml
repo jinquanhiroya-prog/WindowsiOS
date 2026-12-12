@@ -5,12 +5,12 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Patch iOS 27 APIs for Xcode 26 compatibility
+      - name: Patch iOS 27 APIs and JITHelper Bundle ID
         run: |
           python3 -c '
           with open("ios/Sources/HingeSensorView.swift", "r") as f:
@@ -27,6 +27,21 @@ jobs:
           s = s.replace("if let registration { unregisterSceneAccessory(registration) }", "_ = registration")
           with open("ios/OnDevice/App/LocalExternalDisplay.swift", "w") as f:
               f.write(s)
+          '
+          grep -rn "\.JITHelper" ios/ scripts/
+          python3 -c '
+          import glob
+          for path in glob.glob("ios/**/*", recursive=True) + glob.glob("scripts/**/*", recursive=True):
+              try:
+                  with open(path, "r") as f:
+                      content = f.read()
+                  if ".JITHelper" in content:
+                      new_content = content.replace(".JITHelper", ".T7PFWSYSW5.JITHelper")
+                      with open(path, "w") as f:
+                          f.write(new_content)
+                      print("Patched:", path)
+              except Exception:
+                  pass
           '
 
       - name: Install build tools
@@ -47,7 +62,7 @@ jobs:
           ./scripts/build_windowsios_local.sh external-vpn || true
           mkdir -p build/Payload
           cp -R build/WindowsiOSLocal*/Build/Products/Release-iphoneos/*.app build/Payload/
-          find build/Payload -name "Info.plist" -path "*PlugIns/*.appex/*" -exec /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.kc.ibuhs.windowsios.local.T7PFWSYSW5.JITHelper" {} \;
+          plutil -p build/Payload/*.app/PlugIns/*.appex/Info.plist | grep CFBundleIdentifier
           cd build && zip -r Windows-iOS-ExternalVPN.ipa Payload
 
       - name: Upload IPA
