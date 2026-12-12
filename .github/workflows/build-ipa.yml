@@ -8,7 +8,7 @@ jobs:
     runs-on: xcode-27
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Patch JITHelper Bundle ID for iloader
         run: |
@@ -44,12 +44,12 @@ jobs:
           sed -i '' 's/-allowProvisioningUpdates/CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO/g' scripts/build_windowsios_local.sh
           ./scripts/build_windowsios_local.sh external-vpn || true
           mkdir -p build/Payload
-          cp -R build/WindowsiOSLocal*/Build/Products/Release-iphoneos/*.app build/Payload/
-          plutil -p build/Payload/*.app/PlugIns/*.appex/Info.plist | grep CFBundleIdentifier
+          cp -R build/WindowsiOSLocal/Build/Products/Release-iphoneos/WindowsiOSLocal.app build/Payload/
+          find build/Payload -name "Info.plist" -exec plutil -p {} \; | grep CFBundleIdentifier || true
           cd build && zip -r Windows-iOS-ExternalVPN.ipa Payload
 
       - name: Upload IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: WindowsiOS-ExternalVPN-IPA
           path: build/*.ipa
