@@ -10,23 +10,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Patch JITHelper Bundle ID for iloader
-        run: |
-          python3 -c '
-          import glob
-          for path in glob.glob("ios/**/*", recursive=True) + glob.glob("scripts/**/*", recursive=True):
-              try:
-                  with open(path, "r") as f:
-                      content = f.read()
-                  if ".JITHelper" in content:
-                      new_content = content.replace(".JITHelper", ".T7PFWSYSW5.JITHelper")
-                      with open(path, "w") as f:
-                          f.write(new_content)
-                      print("Patched:", path)
-              except Exception:
-                  pass
-          '
-
       - name: Install build tools
         run: |
           brew install xcodegen meson ninja pkgconf libslirp python
@@ -45,7 +28,6 @@ jobs:
           ./scripts/build_windowsios_local.sh external-vpn || true
           mkdir -p build/Payload
           cp -R build/WindowsiOSLocal/Build/Products/Release-iphoneos/WindowsiOSLocal.app build/Payload/
-          find build/Payload -name "Info.plist" -exec plutil -p {} \; | grep CFBundleIdentifier || true
           cd build && zip -r Windows-iOS-ExternalVPN.ipa Payload
 
       - name: Upload IPA
