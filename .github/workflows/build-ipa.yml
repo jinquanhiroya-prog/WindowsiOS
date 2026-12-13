@@ -1,4 +1,4 @@
-name: Build SideStore IPA
+name: Build Custom JP SideStore IPA
 
 on:
   workflow_dispatch:
@@ -14,6 +14,59 @@ jobs:
         run: |
           brew install xcodegen meson ninja pkgconf libslirp python
 
+      - name: Apply App-Native Japanese UI, M3/A17Pro Customization & Tweaks
+        run: |
+          python3 - << 'EOF'
+          import os, glob, re
+
+          # 1. Swift / Objective-C ソースコード内のUI文字列とCPU表示をアプリ内蔵で完全日本語化＆専用化
+          ui_replacements = [
+              ('"Start Windows"', '"Windows を起動"'),
+              ('"Stop Windows"', '"Windows を停止"'),
+              ('"VirtIO Display"', '"高画質ディスプレイ"'),
+              ('"Install Display Driver"', '"ディスプレイドライバ導入"'),
+              ('"Use VirtIO Display Only"', '"VirtIO画面のみ使用"'),
+              ('"Performance"', '"動作パフォーマンス"'),
+              ('"Faster"', '"最高速 (Faster)"'),
+              ('"Balanced"', '"標準 (Balanced)"'),
+              ('"Restore Points"', '"復元ポイント"'),
+              ('"Create Restore Point"', '"復元ポイントを作成"'),
+              ('"Import Windows Folder"', '"Windowsフォルダを読込"'),
+              ('"Shared Files"', '"共有フォルダ"'),
+              ('"Settings"', '"アプリ設定"'),
+              ('"Reset Zoom"', '"ズームをリセット"'),
+              ('"Back to Windows iOS"', '"ホーム画面へ戻る"'),
+              ('"Windows Power Button"', '"Windows 電源ボタン"'),
+              ('"Enable JIT with StikDebug"', '"StikDebug で JIT を有効化"'),
+              ('"JIT Enabled"', '"JIT 有効化済み"'),
+              ('"JIT Disabled"', '"JIT 未有効"'),
+              ('"iPhone Duo"', '"Apple M3 / A17 Pro"'),
+              ('"Windows iOS"', '"Win11 M3 / A17 Pro"')
+          ]
+
+          for root, _, files in os.walk('.'):
+              if '.git' in root:
+                  continue
+              for file in files:
+                  if file.endswith(('.swift', '.m', '.mm', '.h', '.c', '.cpp')):
+                      path = os.path.join(root, file)
+                      try:
+                          with open(path, 'r', encoding='utf-8') as f:
+                              content = f.read()
+                          new_content = content
+                          for old, new in ui_replacements:
+                              new_content = new_content.replace(old, new)
+                          # QEMU ネットワークにローカルRDP転送 (3389) を組み込み (純正Windows App高画質接続にも対応)
+                          if 'user,id=' in new_content and 'hostfwd=tcp::3389-:3389' not in new_content:
+                              new_content = re.sub(r'(user,id=[a-zA-Z0-9_-]+)', r'\1,hostfwd=tcp::3389-:3389', new_content)
+                          if new_content != content:
+                              with open(path, 'w', encoding='utf-8') as f:
+                                  f.write(new_content)
+                              print(f"Patched source: {path}")
+                      except Exception as e:
+                          pass
+          EOF
+
       - name: Build iOS dependencies and emulator library
         run: |
           chmod +x scripts/build_ios_deps.sh scripts/build_windowsios_local.sh
@@ -27,8 +80,66 @@ jobs:
           sed -i '' 's/-allowProvisioningUpdates/CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO/g' scripts/build_windowsios_local.sh
           ./scripts/build_windowsios_local.sh sidestore
 
+      - name: Inject Info.plist Power Tweaks into Built IPA
+        run: |
+          python3 - << 'EOF'
+          import glob, zipfile, os, plistlib, shutil, tempfile
+
+          ipa_files = glob.glob('build/*.ipa')
+          for ipa_path in ipa_files:
+              tmp_dir = tempfile.mkdtemp()
+              with zipfile.ZipFile(ipa_path, 'r') as zin:
+                  zin.extractall(tmp_dir)
+              for app_dir in glob.glob(os.path.join(tmp_dir, 'Payload', '*.app')):
+                  plist_path = os.path.join(app_dir, 'Info.plist')
+                  with open(plist_path, 'rb') as f:
+                      pl = plistlib.load(f)
+                  # 裏技1: ゲームモード有効化 (iPadOS 27のメモリ・CPU優先割り当てでJetsam強制終了を緩和)
+                  pl['GCSupportsGameMode'] = True
+                  pl['GCSupportsMultipleMicroGamepads'] = True
+                  # 裏技2: マルチウィンドウ自由リサイズ & 直接キーボード/ポインタ入力強化
+                  if 'UIApplicationSceneManifest' in pl:
+                      pl['UIApplicationSceneManifest']['UIApplicationSupportsMultipleScenes'] = True
+                  pl['UIApplicationSupportsIndirectInputEvents'] = True
+                  # 裏技3: 高フレームレート描画 & ローカル通信完全許可
+                  pl['CADisableMinimumFrameDurationOnPhone'] = True
+                  pl['NSAppTransportSecurity'] = {'NSAllowsArbitraryLoads': True, 'NSAllowsLocalNetworking': True}
+                  # 裏技4: バックグラウンド維持強化
+                  bg = pl.get('UIBackgroundModes', [])
+                  for m in ['audio', 'fetch', 'processing']:
+                      if m not in bg:
+                          bg.append(m)
+                  pl['UIBackgroundModes'] = bg
+                  # 裏技5: .img / .iso / .vhdx 直接ファイル関連付け
+                  pl['CFBundleDocumentTypes'] = [{
+                      'CFBundleTypeName': 'ディスクイメージ',
+                      'CFBundleTypeRole': 'Editor',
+                      'LSHandlerRank': 'Alternate',
+                      'LSItemContentTypes': ['public.disk-image', 'public.iso-image', 'public.data']
+                  }]
+                  # アプリ完全日本語化
+                  pl['CFBundleDevelopmentRegion'] = 'ja_JP'
+                  pl['CFBundleLocalizations'] = ['ja']
+                  pl['CFBundleDisplayName'] = 'Win11 M3/A17P'
+                  pl['CFBundleName'] = 'Win11 M3/A17P'
+                  pl['NSLocalNetworkUsageDescription'] = 'JIT有効化およびローカル接続のためにネットワークを使用します。'
+                  pl['NSMicrophoneUsageDescription'] = 'Windows 11 での音声入力およびマイク機能のために使用します。'
+                  with open(plist_path, 'wb') as f:
+                      plistlib.dump(pl, f)
+              tmp_ipa = ipa_path + '.new'
+              with zipfile.ZipFile(tmp_ipa, 'w', zipfile.ZIP_DEFLATED) as zout:
+                  for root, _, files in os.walk(tmp_dir):
+                      for file in files:
+                          full = os.path.join(root, file)
+                          rel = os.path.relpath(full, tmp_dir).replace('\\', '/')
+                          zout.write(full, rel)
+              shutil.rmtree(tmp_dir)
+              os.replace(tmp_ipa, ipa_path)
+              print(f"Successfully injected all Info.plist tweaks into {ipa_path}")
+          EOF
+
       - name: Upload IPA
         uses: actions/upload-artifact@v5
         with:
-          name: WindowsiOS-SideStore-IPA
+          name: WindowsiOS-CustomJP-SideStore-IPA
           path: build/*.ipa
